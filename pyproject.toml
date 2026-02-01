@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "poolcomm"
+version = "0.1.0"
+description = "Python client for Hayward PoolComm pool controller API"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+    { name = "Nikolai Tillmann" }
+]
+keywords = ["poolcomm", "hayward", "pool", "home-assistant", "iot"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Home Automation",
+]
+dependencies = [
+    "aiohttp>=3.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "pytest-aiohttp>=1.0",
+    "aioresponses>=0.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/ntillmann/poolcomm"
+Issues = "https://github.com/ntillmann/poolcomm/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["poolcomm"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
