@@ -45,12 +45,35 @@ def extract_viewstate_tokens(html: str) -> dict[str, str]:
     return tokens
 
 
+def form_field_names(html: str) -> dict[str, str]:
+    """Map each form control's own ID to the full name the server expects.
+
+    ASP.NET prefixes control names with their naming containers, and the prefix
+    style depends on the site's configuration (legacy ``_ctl0:cph:txtX`` versus
+    current ``ctl00$cph$txtX``). PoolComm switched styles in December 2026, so
+    names are read from the served form instead of being hardcoded.
+    """
+    names = re.findall(r'<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"', html)
+    return {re.split(r"[$:]", name)[-1]: name for name in names}
+
+
+def postback_targets(html: str) -> dict[str, str]:
+    """Map each postback control's own ID to its ``__EVENTTARGET`` value.
+
+    Covers controls that post back without a form field of their own, such as
+    link buttons (``href="javascript:__doPostBack('ctl00$cph$btnX','')"``).
+    """
+    targets = re.findall(r"__doPostBack\(\\?(?:'|&#39;)([^'&\\]+)", html)
+    return {re.split(r"[$:]", target)[-1]: target for target in targets}
+
+
 def parse_login_error(html: str) -> str | None:
-    """Extract login error message if present."""
-    match = re.search(r'class="error"[^>]*>([^<]+)</span>', html)
-    if match:
-        return match.group(1).strip()
-    return None
+    """Extract the login error message, or None when the page shows none."""
+    match = re.search(r'class="error"[^>]*>(.*?)</span>', html, re.DOTALL)
+    if not match:
+        return None
+    message = re.sub(r"<[^>]*>", " ", match.group(1))
+    return " ".join(message.split()) or None
 
 
 def parse_account_units(html: str) -> list[PoolUnit]:

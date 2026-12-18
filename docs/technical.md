@@ -22,10 +22,10 @@
 __VIEWSTATE          = <from page>
 __VIEWSTATEGENERATOR = <from page>
 __EVENTVALIDATION    = <from page>
-__EVENTTARGET        = _ctl0$cphMobileContainer$btnMobile
+__EVENTTARGET        = ctl00$cphMobileContainer$btnMobile
 __EVENTARGUMENT      = (empty)
-_ctl0:cphMobileContainer:txtMobileUserID = <username>
-_ctl0:cphMobileContainer:txtMobilePW     = <password>
+ctl00$cphMobileContainer$txtMobileUserID = <username>
+ctl00$cphMobileContainer$txtMobilePW     = <password>
 ```
 
 **Desktop Login:**
@@ -33,10 +33,10 @@ _ctl0:cphMobileContainer:txtMobilePW     = <password>
 __VIEWSTATE          = <from page>
 __VIEWSTATEGENERATOR = <from page>
 __EVENTVALIDATION    = <from page>
-_ctl0:CPHColLeft:txtUserID   = <username>
-_ctl0:CPHColLeft:txtPassword = <password>
-_ctl0:CPHColLeft:cmdLogin.x  = <any int>
-_ctl0:CPHColLeft:cmdLogin.y  = <any int>
+ctl00$CPHColLeft$txtUserID   = <username>
+ctl00$CPHColLeft$txtPassword = <password>
+ctl00$CPHColLeft$cmdLogin.x  = <any int>
+ctl00$CPHColLeft$cmdLogin.y  = <any int>
 ```
 
 ### Session Management
@@ -104,7 +104,7 @@ GET /mobile/Instructions.aspx
 
 Many links use JavaScript postback instead of href:
 ```html
-<a href="javascript:__doPostBack('_ctl0$cphMobileContainer$btnMobile','')">Login</a>
+<a href="javascript:__doPostBack('ctl00$cphMobileContainer$btnMobile','')">Login</a>
 ```
 
 To trigger these programmatically:
@@ -129,33 +129,46 @@ The Unit Detail page uses a dropdown to switch views:
 To switch sections:
 ```
 POST /mobile/UnitDetail.aspx?UnitID=12345
-__EVENTTARGET = _ctl0$cphMobileContainer$mblNav$ddlMenu
-_ctl0:cphMobileContainer:mblNav:ddlMenu = <section value>
+__EVENTTARGET = ctl00$cphMobileContainer$mblNav$ddlMenu
+ctl00$cphMobileContainer$mblNav$ddlMenu = <section value>
 + tokens
 ```
 
 ### Control ID Patterns
 
-ASP.NET uses two formats interchangeably:
+ASP.NET derives each control's form name from its naming containers. The style
+depends on the site's configuration, and PoolComm changed it in December 2026
+(first seen failing 2026-12-14, during a site-wide "maintenance and system
+upgrades" notice):
 
-| Context | Format | Example |
-|---------|--------|---------|
-| `name` attribute | Colon-separated | `_ctl0:cphMobileContainer:txtMobileUserID` |
-| `__EVENTTARGET` | Dollar-separated | `_ctl0$cphMobileContainer$btnMobile` |
-| `id` attribute | Underscore-separated | `cphMobileContainer_txtMobileUserID` |
+| Context | Current (since 2026-12) | Legacy (until 2026-12) |
+|---------|-------------------------|------------------------|
+| `name` attribute | `ctl00$cphMobileContainer$txtMobileUserID` | `_ctl0:cphMobileContainer:txtMobileUserID` |
+| `__EVENTTARGET` | `ctl00$cphMobileContainer$btnMobile` | `_ctl0$cphMobileContainer$btnMobile` |
+| `id` attribute | `cphMobileContainer_txtMobileUserID` | `cphMobileContainer_txtMobileUserID` |
+
+A form posted with names the page does not use is silently ignored: the server
+returns the login page with an empty error message. The client therefore never
+hardcodes names; it reads them from the page it is about to post back
+(`build_postback` in `client.py`) and treats a missing control, or a rejected
+login without an error message, as a site change (`ParseError`), not as bad
+credentials (`AuthenticationError`).
+
+Names on the login pages were verified on 2026-12-17. Names on the pages behind
+the login (unit detail, data, log, commands) are inferred from the same rule.
 
 ### Data Retrieval Actions
 
 **"Get Data" Button** (fetch latest from controller):
 ```
-__EVENTTARGET = _ctl0$cphMobileContainer$unitMblCommands$list$_ctl0$cmdMblUnit
+__EVENTTARGET = ctl00$cphMobileContainer$unitMblCommands$list$ctl00$cmdMblUnit
 ```
 
 **Date Range Filter** (for reports/graphs):
 ```
-_ctl0:cphMobileContainer:txtMblStart = 1/24/2026 5:00 AM
-_ctl0:cphMobileContainer:txtMblStop  = 1/31/2026 5:00 AM
-__EVENTTARGET = _ctl0$cphMobileContainer$cmdMblFilter
+ctl00$cphMobileContainer$txtMblStart = 1/24/2026 5:00 AM
+ctl00$cphMobileContainer$txtMblStop  = 1/31/2026 5:00 AM
+__EVENTTARGET = ctl00$cphMobileContainer$cmdMblFilter
 ```
 
 ---
@@ -186,10 +199,10 @@ def login(username, password):
     
     data = {
         **tokens,
-        '__EVENTTARGET': '_ctl0$cphMobileContainer$btnMobile',
+        '__EVENTTARGET': 'ctl00$cphMobileContainer$btnMobile',
         '__EVENTARGUMENT': '',
-        '_ctl0:cphMobileContainer:txtMobileUserID': username,
-        '_ctl0:cphMobileContainer:txtMobilePW': password,
+        'ctl00$cphMobileContainer$txtMobileUserID': username,
+        'ctl00$cphMobileContainer$txtMobilePW': password,
     }
     
     r = session.post('https://www.poolcomm.com/mobile/login.aspx', data=data)
@@ -203,9 +216,9 @@ def get_unit_section(unit_id, section):
     
     data = {
         **tokens,
-        '__EVENTTARGET': '_ctl0$cphMobileContainer$mblNav$ddlMenu',
+        '__EVENTTARGET': 'ctl00$cphMobileContainer$mblNav$ddlMenu',
         '__EVENTARGUMENT': '',
-        '_ctl0:cphMobileContainer:mblNav:ddlMenu': section,
+        'ctl00$cphMobileContainer$mblNav$ddlMenu': section,
     }
     
     return session.post(url, data=data)
@@ -218,7 +231,7 @@ def get_unit_section(unit_id, section):
 - No CSRF tokens beyond ViewState (ViewState serves this purpose)
 - No rate limiting observed
 - Credentials sent over HTTPS (good)
-- Session cookies lack explicit `SameSite` attribute
+- Session cookie is `secure; HttpOnly; SameSite=Lax` (checked 2026-12-17)
 - No 2FA/MFA
 - Password field has `maxlength="100"`
 
