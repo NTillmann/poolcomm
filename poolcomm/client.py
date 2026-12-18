@@ -36,19 +36,25 @@ from .parser import (
 
 
 def build_postback(
-    html: str, fields: dict[str, str], event_target: str
+    html: str,
+    fields: dict[str, str],
+    event_target: str,
+    optional: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Build the form data for a postback on the page ``html``.
 
-    ``fields`` and ``event_target`` use the controls' own IDs (``txtMobilePW``);
-    their full names are taken from the page, so a change in the site's naming
-    scheme does not break the client.
+    ``fields``, ``optional`` and ``event_target`` use the controls' own IDs
+    (``txtMobilePW``); their full names are taken from the page, so a change in
+    the site's naming scheme does not break the client. ``optional`` values are
+    posted only for controls the page has: a value for a control the page lacks
+    would be ignored by the server anyway.
 
     Raises:
-        ParseError: The page has no control with one of the given IDs.
+        ParseError: The page has no control for one of ``fields`` or the target.
     """
     names = form_field_names(html)
     targets = postback_targets(html)
+    present = {c: v for c, v in (optional or {}).items() if c in names}
     missing = [control for control in fields if control not in names]
     if event_target not in targets and event_target not in names:
         missing.append(event_target)
@@ -62,7 +68,7 @@ def build_postback(
         "__EVENTTARGET": targets.get(event_target)
         or names[event_target].replace(":", "$"),
         "__EVENTARGUMENT": "",
-        **{names[control]: value for control, value in fields.items()},
+        **{names[control]: value for control, value in {**present, **fields}.items()},
     }
 
 
@@ -182,7 +188,12 @@ class PoolCommClient:
             raise NetworkError(f"Network error: {e}") from e
     
     async def _postback(
-        self, url: str, html: str, fields: dict[str, str], event_target: str
+        self,
+        url: str,
+        html: str,
+        fields: dict[str, str],
+        event_target: str,
+        optional: dict[str, str] | None = None,
     ) -> str:
         """Post back the form of page ``html`` (fetched from ``url``).
 
@@ -191,12 +202,13 @@ class PoolCommClient:
             html: The page whose form is posted back
             fields: Form values by control ID
             event_target: ID of the control that raises the postback
+            optional: Form values posted only if the page has the control
 
         Returns:
             Response HTML
         """
         session = await self._ensure_session()
-        data = build_postback(html, fields, event_target)
+        data = build_postback(html, fields, event_target, optional)
 
         try:
             async with session.post(url, data=data, allow_redirects=True) as resp:
@@ -301,12 +313,12 @@ class PoolCommClient:
         html = await self._postback(
             url,
             html,
-            {
-                "ddlMenu": "data",
+            {"ddlMenu": "data"},
+            "ddlMenu",
+            optional={
                 "txtMblStart": format_datetime(start),
                 "txtMblStop": format_datetime(end),
             },
-            "ddlMenu",
         )
         
         readings = parse_data_report(html)
@@ -345,12 +357,12 @@ class PoolCommClient:
         html = await self._postback(
             url,
             html,
-            {
-                "ddlMenu": "log",
+            {"ddlMenu": "log"},
+            "ddlMenu",
+            optional={
                 "txtMblStart": format_datetime(start),
                 "txtMblStop": format_datetime(end),
             },
-            "ddlMenu",
         )
         
         return parse_alarms(html, unit_id)

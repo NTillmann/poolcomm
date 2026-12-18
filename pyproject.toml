@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "poolcomm"
-version = "0.1.1"
+version = "0.1.2"
 description = "Python client for Hayward PoolComm pool controller API"
 readme = "README.md"
 license = "Apache-2.0"

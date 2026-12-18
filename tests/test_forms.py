@@ -87,3 +87,15 @@ def test_login_error_with_line_break():
 def test_empty_login_error_is_none():
     html = '<span id="cphMobileContainer_lblMobileError" class="error"></span>'
     assert parse_login_error(html) is None
+
+
+def test_optional_fields_are_posted_only_when_present():
+    html = TOKENS + '<select name="ctl00$cphMobileContainer$mblNav$ddlMenu"></select>'
+    dates = {"txtMblStart": "s", "txtMblStop": "e"}
+    data = build_postback(html, {"ddlMenu": "data"}, "ddlMenu", optional=dates)
+    assert not any("txtMbl" in key for key in data)
+
+    html += '<input name="ctl00$cphMobileContainer$txtMblStart" />'
+    data = build_postback(html, {"ddlMenu": "data"}, "ddlMenu", optional=dates)
+    assert data["ctl00$cphMobileContainer$txtMblStart"] == "s"
+    assert not any("txtMblStop" in key for key in data)
